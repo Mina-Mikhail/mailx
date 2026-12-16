@@ -593,7 +593,11 @@ impl IdentityVerifier for MicrosoftGraphVerifier {
         } else {
             "microsoft-work"
         };
-        let target_registration_id = format!("{target_id}-graph-v1");
+        let custom_client_id = is_custom_graph_registration(current).then(|| current.client_id.clone());
+        let target_registration_id = custom_client_id
+            .as_deref()
+            .map(|client_id| format!("{target_id}-graph-custom-{}", client_id.to_ascii_lowercase()))
+            .unwrap_or_else(|| format!("{target_id}-graph-v1"));
         if current.id == target_id && current.registration_id == target_registration_id {
             return None;
         }
