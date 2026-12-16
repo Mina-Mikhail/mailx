@@ -101,7 +101,7 @@ export type PasswordAuthenticationInput = { "mode": "shared", password: SecretUp
 
 export type OAuth2Configuration = { providerId: string, issuer: string, clientRegistrationId: string, authorizationSubject: string | null, targetMailboxResource: string | null, };
 
-export type BeginOAuthAccount = { providerId: string,
+export type BeginOAuthAccount = { providerId: string, clientId: string | null,
 /**
  * How MailX reaches the provider; also the new account's route.
  */
