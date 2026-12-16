@@ -127,7 +127,11 @@ export function SignInStep({ client, provider, initialDraft: resume, initialErro
     setCopiedCode(false)
     setPhase({ kind: 'waiting' })
     try {
-      const handle = await client.beginOAuthAccount({ providerId: provider.id ?? '', clientId: microsoftClientId.trim() || null, route })
+      const handle = await client.beginOAuthAccount({
+        providerId: provider.id ?? '',
+        clientId: microsoftClientId.trim() || null,
+        route,
+      })
       mine.id = handle.sessionId
       // Canceled while the page was still opening.
       if (mine.canceled) {
