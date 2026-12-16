@@ -263,6 +263,71 @@ pub(crate) fn legacy_providers() -> [&'static dyn OAuthProvider; 2] {
     [&*PERSONAL_LEGACY, &*ORGANIZATION_LEGACY]
 }
 
+/// Builds a user-owned Microsoft Entra public-client registration while keeping
+/// every endpoint, scope, redirect URI and Graph target fixed to the reviewed
+/// Microsoft implementation. Only the public client ID is user supplied.
+pub(crate) fn custom_graph_registration(
+    provider_id: &str,
+    client_id: &str,
+) -> Result<(ProviderRegistration, Arc<dyn IdentityVerifier>), OAuthError> {
+    let audience = match provider_id {
+        "microsoft-personal" => Audience::Personal,
+        "microsoft-work" => Audience::Organization,
+        _ => return Err(OAuthError::UnsupportedProvider),
+    };
+    let client_id = client_id.trim();
+    if !is_guid(client_id) {
+        return Err(OAuthError::InvalidRegistration);
+    }
+    let mut registration = graph_registration(audience);
+    registration.client_id = client_id.to_owned();
+    registration.registration_id = format!(
+        "{}-graph-custom-{}",
+        registration.id,
+        client_id.to_ascii_lowercase()
+    );
+    let verifier: Arc<dyn IdentityVerifier> = Arc::new(MicrosoftGraphVerifier {
+        graph_base_url: registration
+            .graph_base_url()
+            .ok_or(OAuthError::InvalidRegistration)?
+            .clone(),
+    });
+    Ok((registration, verifier))
+}
+
+/// Accepts only persisted BYOA registrations that exactly match the reviewed
+/// Graph policy apart from the public client ID and its derived registration ID.
+pub(crate) fn is_custom_graph_registration(registration: &ProviderRegistration) -> bool {
+    let audience = match registration.id.as_str() {
+        "microsoft-personal" => Audience::Personal,
+        "microsoft-work" => Audience::Organization,
+        _ => return false,
+    };
+    if !is_guid(&registration.client_id) {
+        return false;
+    }
+    let mut expected = graph_registration(audience);
+    expected.client_id = registration.client_id.clone();
+    expected.registration_id = format!(
+        "{}-graph-custom-{}",
+        expected.id,
+        registration.client_id.to_ascii_lowercase()
+    );
+    registration.id == expected.id
+        && registration.client_id == expected.client_id
+        && registration.registration_id == expected.registration_id
+        && registration.mail_policy == expected.mail_policy
+        && registration.authorization_endpoint == expected.authorization_endpoint
+        && registration.token_endpoint == expected.token_endpoint
+        && registration.device_authorization_endpoint == expected.device_authorization_endpoint
+        && registration.scopes == expected.scopes
+        && registration.resource == expected.resource
+        && registration.allowed_targets == expected.allowed_targets
+        && registration.redirect_path == expected.redirect_path
+        && registration.extra_authorize_params == expected.extra_authorize_params
+        && registration.login_hint == expected.login_hint
+}
+
 struct MicrosoftLegacyVerifier {
     audience: Audience,
     imap: MailProtocolPolicy,
