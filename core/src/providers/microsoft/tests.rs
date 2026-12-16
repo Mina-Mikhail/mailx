@@ -478,6 +478,17 @@ fn graph_verifier_adapts_common_entry_by_tenant_and_filters_ext_upns() {
             .adapt_registration(&personal_reg, &personal_identity)
             .is_none()
     );
+
+    // BYOA keeps the user's client ID while adapting the account category.
+    let (custom_personal, _) =
+        custom_graph_registration("microsoft-personal", "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee")
+            .unwrap();
+    let custom_work = verifier
+        .adapt_registration(&custom_personal, &work_identity)
+        .unwrap();
+    assert_eq!(custom_work.id, "microsoft-work");
+    assert_eq!(custom_work.client_id, custom_personal.client_id);
+    assert!(is_custom_graph_registration(&custom_work));
 }
 
 #[test]
