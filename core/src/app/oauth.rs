@@ -238,7 +238,13 @@ impl MailxCore {
         &self,
         provider_id: &str,
         registration_id: &str,
-    ) -> Result<(crate::auth::ProviderRegistration, std::sync::Arc<dyn crate::auth::IdentityVerifier>), AppError> {
+    ) -> Result<
+        (
+            crate::auth::ProviderRegistration,
+            std::sync::Arc<dyn crate::auth::IdentityVerifier>,
+        ),
+        AppError,
+    > {
         if let Ok(provider) =
             crate::providers::oauth::lookup_registration(provider_id, registration_id)
         {
