@@ -193,7 +193,7 @@ impl AccountService {
         }
         all
     }
-    fn load_oauth_registration(&self, id: &str) -> Result<ProviderRegistration, AppError> {
+    pub(crate) fn load_oauth_registration(&self, id: &str) -> Result<ProviderRegistration, AppError> {
         let text: Option<String> = self
             .storage
             .db
@@ -323,7 +323,7 @@ impl AccountService {
             .ok()
             .is_some_and(|policy| {
                 registration_matches_policy(&registration, policy.registration())
-            });
+            }) || crate::providers::microsoft::is_custom_graph_registration(&registration);
             #[cfg(test)]
             let trusted = trusted
                 || self
