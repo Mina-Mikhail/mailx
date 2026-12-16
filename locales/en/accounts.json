@@ -386,7 +386,7 @@
   "microsoftWorkSignInDescription": "For Microsoft 365 work or school mail. Sign in with your account in your browser. For a company-hosted Exchange server, choose Exchange (self-hosted).",
   "microsoftWorkEmailHint": "Your work or school email address.",
   "microsoftClientIdLabel": "Microsoft Entra application client ID",
-  "microsoftClientIdDescription": "Optional. Use a client ID from your own app registration. MailX keeps Microsoft sign-in and Graph endpoints fixed. Register this app as a public client and add the redirect URI shown in the sign-in documentation.",
+  "microsoftClientIdDescription": "Optional. Enter the client ID from your own Microsoft Entra app registration. Configure it as a public client, add http://127.0.0.1 as a mobile/desktop redirect URI, and grant delegated Graph permissions User.Read, Mail.ReadWrite and Mail.Send. MailX keeps endpoints and scopes fixed.",
   "microsoftHelp": "Sign in through your browser to sync and send directly — no need to turn on IMAP in Outlook settings, and personal vs. work/school accounts are detected automatically. Work or school accounts may still require administrator approval for MailX. For a company-hosted Exchange server, choose Exchange (self-hosted) or manual IMAP/SMTP.",
   "browserSignInNote": "MailX will open the Microsoft sign-in page in your browser.",
   "signInInBrowser": "Sign in in browser",
