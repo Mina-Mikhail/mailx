@@ -84,12 +84,12 @@ QQ 模块位于 `core/src/providers/qq.rs`，仅对实际 IMAP 主机名精确�
 
 边界划分：`core/src/auth/` 只放与服务商无关的流程、数据类型和 `OAuthProvider` trait（注册项、身份验证器、可选的拒绝分类钩子）；服务商的客户端 ID、端点、主机、scope 与租户规则只写在 `core/src/providers/`，由 `providers/oauth.rs` 的列表和唯一查找函数提供。同步、发信和存储主流程不出现品牌分支。同一客户端 ID 可有多个注册项（端点不同），以注册项标识区分。
 
-未来服务商适配器负责受信 issuer、固定授权 / token 端点、精确的 IMAP / SMTP host、port、TLS 与登录身份规则、允许的 resource / scope 目标、客户端注册策略以及身份响应的后端验证，输出稳定主体和目标邮箱证据。应用客户端注册项与账号 grant 分开存储；当前没有开放 BYOA 或任意端点配置，授权会话绑定监听器前、创建、恢复和重新授权时，均须校验邮件端点与登录身份策略；恢复持久化客户端项时还必须与受信策略核对端点、客户端 / 注册标识和允许目标，不能仅凭同名 provider 信任数据库中的 URL。邮箱别名、共享邮箱和委派授权必须由适配器明确验证，不由前端传入 subject 证明。
+未来服务商适配器负责受信 issuer、固定授权 / token 端点、精确的 IMAP / SMTP host、port、TLS 与登录身份规则、允许的 resource / scope 目标、客户端注册策略以及身份响应的后端验证，输出稳定主体和目标邮箱证据。应用客户端注册项与账号 grant 分开存储。当前仅 Microsoft Graph 允许 BYOA，并且只允许替换公共客户端 ID；授权 / token / Graph 端点、redirect URI、scope、邮箱验证与租户分类仍由适配器固定。其他服务商仍使用代码内置客户端注册。任何路径都不开放任意端点配置。授权会话绑定监听器前、创建、恢复和重新授权时，均须校验邮件端点与登录身份策略；恢复持久化客户端项时还必须与受信策略核对端点、客户端 / 注册标识和允许目标，不能仅凭同名 provider 信任数据库中的 URL。邮箱别名、共享邮箱和委派授权必须由适配器明确验证，不由前端传入 subject 证明。
 
 主流程持有凭证与存储，负责有界 HTTP、TLS、代理失败不回退、scope / 到期检查、轮换落盘、grant generation 和移除 / 重授权竞态。具体适配器不自行复制 refresh token、启动独立刷新任务或绕过账号路由；浏览器授权网页的网络路径与后端账号代理分别处理。MCP 不开放客户端注册、授权会话或 token 配置能力。
 ### 4.1 Microsoft（`core/src/providers/microsoft.rs`）
 
-Microsoft 的全部知识（客户端 ID、端点、主机、声明、错误码）只在这个文件及其测试里，经 `providers/oauth.rs` 列出；`auth/`、同步、发信与存储保持品牌中立，前端和桌面宿主只通过 `providerId` 与既有命令访问。
+Microsoft 的全部知识（默认客户端 ID、端点、主机、声明、错误码）只在这个文件及其测试里，经 `providers/oauth.rs` 列出。用户可在新增账号时传入可选的 `clientId`，但适配器会将其限制为 GUID，并从受审查的 Graph 注册配置派生注册项；恢复时只信任与该配置完全匹配的持久化注册。`auth/`、同步、发信与存储保持品牌中立，前端和桌面宿主通过 `providerId`、可选 `clientId` 与既有命令访问。
 
 - **两个入口，默认走 Microsoft Graph，同时兼容旧版 IMAP/SMTP 注册项。** `microsoft-personal`（界面“Outlook”）与 `microsoft-work`（界面“Microsoft 365”）的新登录注册项为 `microsoft-personal-graph-v1` / `microsoft-work-graph-v1`，统一使用 `https://login.microsoftonline.com/common/oauth2/v2.0/{authorize,token,devicecode}` 与 `MailEndpointPolicy::Graph { graph_base_url: "https://graph.microsoft.com/v1.0" }`，创建 `MailBackend::Graph`（`backend: "graph"`）账号。旧版已保存的 `microsoft-personal-v1`（`/consumers/` + `smtp-mail.outlook.com:587`）与 `microsoft-work-v1`（`/organizations/` + `smtp.office365.com:587`）IMAP/SMTP 注册项保留在 `legacy_providers()` 中，通过 `providers::oauth::lookup_registration` 继续支持刷新令牌、策略校验与重新授权。回调均为 `http://127.0.0.1:{port}`，无路径（`redirectPath` 为空）。
 - **作用域与权限。** 新 Graph 注册项请求 `offline_access openid profile email https://graph.microsoft.com/User.Read https://graph.microsoft.com/Mail.ReadWrite https://graph.microsoft.com/Mail.Send`，不设 `resource`；授权请求带 `prompt=select_account` 与 `login_hint`。旧版 IMAP/SMTP 兼容注册项沿用 `https://outlook.office.com/IMAP.AccessAsUser.All` 与 `https://outlook.office.com/SMTP.Send`。
