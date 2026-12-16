@@ -15,6 +15,10 @@ use ts_rs::TS;
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct BeginOAuthAccount {
     pub provider_id: String,
+    /// Optional public client ID for a user-owned Microsoft Entra app.
+    /// The provider implementation still controls all OAuth and Graph endpoints.
+    #[serde(default)]
+    pub client_id: Option<String>,
     /// How MailX reaches the provider; also the new account's route.
     pub route: RouteInput,
 }
@@ -159,9 +163,17 @@ impl MailxCore {
         let result = async {
             // Lookup precedes validation, proxy credential access and loopback bind.
             // Empty production registries therefore cause no observable side effect.
-            let provider = crate::providers::oauth::lookup(&input.provider_id).map_err(error)?;
-            let registration = provider.registration().clone();
-            let verifier = provider.identity_verifier();
+            let (registration, verifier) = if let Some(client_id) = input.client_id.as_deref() {
+                crate::providers::microsoft::custom_graph_registration(
+                    &input.provider_id,
+                    client_id,
+                )
+                .map_err(error)?
+            } else {
+                let provider =
+                    crate::providers::oauth::lookup(&input.provider_id).map_err(error)?;
+                (provider.registration().clone(), provider.identity_verifier())
+            };
             // The route is checked and resolved before the listener binds; a proxy
             // that fails never falls back to a direct connection.
             let default_route = if matches!(input.route, crate::RouteInput::Inherit) {
@@ -188,9 +200,17 @@ impl MailxCore {
         input: BeginOAuthAccount,
     ) -> Result<OAuthDeviceAuthorization, AppError> {
         let result = async {
-            let provider = crate::providers::oauth::lookup(&input.provider_id).map_err(error)?;
-            let registration = provider.registration().clone();
-            let verifier = provider.identity_verifier();
+            let (registration, verifier) = if let Some(client_id) = input.client_id.as_deref() {
+                crate::providers::microsoft::custom_graph_registration(
+                    &input.provider_id,
+                    client_id,
+                )
+                .map_err(error)?
+            } else {
+                let provider =
+                    crate::providers::oauth::lookup(&input.provider_id).map_err(error)?;
+                (provider.registration().clone(), provider.identity_verifier())
+            };
             let default_route = if matches!(input.route, crate::RouteInput::Inherit) {
                 self.resolve_default_net_route(false)?
             } else {
