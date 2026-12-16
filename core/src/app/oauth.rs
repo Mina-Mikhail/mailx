@@ -234,6 +234,35 @@ impl MailxCore {
         .await;
         self.record_oauth_result(crate::diagnostics::OAuthDiagnosticStage::Begin, result)
     }
+    async fn reauthorization_registration(
+        &self,
+        provider_id: &str,
+        registration_id: &str,
+    ) -> Result<(crate::auth::ProviderRegistration, std::sync::Arc<dyn crate::auth::IdentityVerifier>), AppError> {
+        if let Ok(provider) =
+            crate::providers::oauth::lookup_registration(provider_id, registration_id)
+        {
+            return Ok((provider.registration().clone(), provider.identity_verifier()));
+        }
+        let service = self.service.clone();
+        let registration_id_owned = registration_id.to_owned();
+        let registration = tokio::task::spawn_blocking(move || {
+            crate::accounts::lock_service(&service)
+                .load_oauth_registration(&registration_id_owned)
+        })
+        .await
+        .map_err(|_| AppError::new(ErrorCode::Internal))??;
+        if registration.id != provider_id
+            || !crate::providers::microsoft::is_custom_graph_registration(&registration)
+        {
+            return Err(AppError::new(ErrorCode::Unsupported));
+        }
+        crate::providers::microsoft::custom_graph_registration(
+            provider_id,
+            &registration.client_id,
+        )
+        .map_err(error)
+    }
     pub async fn begin_oauth_reauthorization_device(
         &self,
         input: BeginOAuthReauthorization,
@@ -253,11 +282,9 @@ impl MailxCore {
                 }
                 _ => return Err(AppError::new(ErrorCode::Unsupported)),
             };
-            let provider =
-                crate::providers::oauth::lookup_registration(&input.provider_id, registration_id)
-                    .map_err(error)?;
-            let registration = provider.registration().clone();
-            let verifier = provider.identity_verifier();
+            let (registration, verifier) = self
+                .reauthorization_registration(&input.provider_id, registration_id)
+                .await?;
             let start = self
                 .oauth_sessions
                 .begin_reauthorization_device(
@@ -323,11 +350,9 @@ impl MailxCore {
                 }
                 _ => return Err(AppError::new(ErrorCode::Unsupported)),
             };
-            let provider =
-                crate::providers::oauth::lookup_registration(&input.provider_id, registration_id)
-                    .map_err(error)?;
-            let registration = provider.registration().clone();
-            let verifier = provider.identity_verifier();
+            let (registration, verifier) = self
+                .reauthorization_registration(&input.provider_id, registration_id)
+                .await?;
             let start = self
                 .oauth_sessions
                 .begin_reauthorization(
