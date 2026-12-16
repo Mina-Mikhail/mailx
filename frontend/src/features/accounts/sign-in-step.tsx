@@ -64,6 +64,7 @@ export function SignInStep({ client, provider, initialDraft: resume, initialErro
   const [copiedCode, setCopiedCode] = useState(false)
   const [error, setError] = useState<ClientFailure | null>(initialError)
   const [advanced, setAdvanced] = useState(!!resume)
+  const [microsoftClientId, setMicrosoftClientId] = useState('')
   // The live host session, and whether the user already gave up on it.
   const session = useRef<{ id: string | null; canceled: boolean } | null>(null)
   const alive = useRef(true)
@@ -126,7 +127,7 @@ export function SignInStep({ client, provider, initialDraft: resume, initialErro
     setCopiedCode(false)
     setPhase({ kind: 'waiting' })
     try {
-      const handle = await client.beginOAuthAccount({ providerId: provider.id ?? '', route })
+      const handle = await client.beginOAuthAccount({ providerId: provider.id ?? '', clientId: microsoftClientId.trim() || null, route })
       mine.id = handle.sessionId
       // Canceled while the page was still opening.
       if (mine.canceled) {
@@ -271,6 +272,18 @@ export function SignInStep({ client, provider, initialDraft: resume, initialErro
                 className="ml-auto size-4 shrink-0 text-muted-foreground transition-transform group-open/advanced:rotate-90" />
             </summary>
             <div className="flex flex-col gap-5 pt-4">
+              {provider.id?.startsWith('microsoft-') && (
+                <div className={cn(SETTINGS_CARD_CLASS, 'p-4')}>
+                  <TextField
+                    id="microsoftClientId"
+                    label={t('accounts:microsoftClientIdLabel')}
+                    description={t('accounts:microsoftClientIdDescription')}
+                    value={microsoftClientId}
+                    onChange={(value) => { setMicrosoftClientId(value); onDirtyChange(true) }}
+                    placeholder="00000000-0000-0000-0000-000000000000"
+                  />
+                </div>
+              )}
               <RouteFields draft={draft} change={change} error={error} oldProxyAuth={null} />
             </div>
           </details>
