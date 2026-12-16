@@ -479,3 +479,23 @@ fn graph_verifier_adapts_common_entry_by_tenant_and_filters_ext_upns() {
             .is_none()
     );
 }
+
+#[test]
+fn custom_graph_registration_changes_only_the_public_client_id() {
+    let client_id = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee";
+    for provider_id in ["microsoft-personal", "microsoft-work"] {
+        let (registration, _verifier) =
+            custom_graph_registration(provider_id, client_id).unwrap();
+        registration.validate().unwrap();
+        assert_eq!(registration.client_id, client_id);
+        assert!(registration.registration_id.contains("graph-custom"));
+        assert!(is_custom_graph_registration(&registration));
+
+        let mut tampered = registration.clone();
+        tampered.authorization_endpoint =
+            Url::parse("https://attacker.example/authorize").unwrap();
+        assert!(!is_custom_graph_registration(&tampered));
+    }
+    assert!(custom_graph_registration("gmail", client_id).is_err());
+    assert!(custom_graph_registration("microsoft-work", "not-a-guid").is_err());
+}
